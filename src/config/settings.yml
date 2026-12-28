@@ -1,0 +1,465 @@
+use_default_settings: true
+
+general:
+  debug: false
+  instance_name: "AI Search"
+  contact_url: false
+
+server:
+  port: 8080
+  bind_address: "localhost"
+  limiter: false
+  secret_key: "change-me-in-production"
+  image_proxy: true
+  http_protocol_version: "1.1"
+
+search:
+  safe_search: 0
+  autocomplete: ""
+  default_locale: "ru-RU"
+  formats:
+    - json
+    - html
+  max_page_size: 20
+  request_timeout: 8.0
+  engine_max_timeout: 6.0
+  min_results: 1
+  max_bing_results: 30
+
+# ── Правила доменов (плагин hostnames) ───────────────────────────
+# FAQ-помойки RU-выдачи убираем целиком, остальные хвосты роняем вниз,
+# справочные сайты поднимаем. Применяется на уровне SearXNG ко всем
+# движкам; детальный скоринг остаётся в ai-search api (relevance.go).
+hostnames:
+  remove:
+    - '(.*\.)?otvet\.mail\.ru$'
+    - '(.*\.)?otvet\.yandex\.ru$'
+    - '(.*\.)?sprashivai\.ru$'
+    - '(.*\.)?otvety\.ru$'
+  low_priority:
+    - '(.*\.)?bolshoyvopros\.ru$'
+    - '(.*\.)?otzovik\.com$'
+    - '(.*\.)?irecommend\.ru$'
+    - '(.*\.)?pikabu\.ru$'
+    - '(.*\.)?dzen\.ru$'
+  high_priority:
+    - '(.*\.)?wikipedia\.org$'
+    - '(.*\.)?github\.com$'
+    - '(.*\.)?developer\.mozilla\.org$'
+
+outgoing:
+  request_timeout: 6.0
+  max_request_timeout: 10.0
+  pool_connections: 100
+  pool_maxsize: 100
+  enable_http2: true
+
+# ═══════════════════════════════════════════════════════════════════
+#  Движки — только проверенно рабочие с этого IP (PUBLIC_IP_HOME).
+#  Проверено 2026-09-25. Закрытые капчей/403: google, duckduckgo,
+#  brave, mojeek, qwant, startpage, sogou, baidu, yahoo.
+#  Яндекс вынесен в отдельный сервис Camoufox (порт 8091).
+#
+#  Категории: general (быстро), extra, news, code, science,
+#  reference, it. Общий запрос идёт только по general — это держит
+#  latency ~0.5s. Остальные подключает наш API по параметру category.
+# ═══════════════════════════════════════════════════════════════════
+engines:
+  # ── general: единственный движок, держит скорость ────────────────
+  - name: bing
+    disabled: false
+    timeout: 5.0
+    weight: 3
+    shortcut: bi
+    categories: [general]
+
+  # Дополнительные источники. Вне general, т.к. замедляют общий
+  # запрос до ~4.9s. API подключает их категорией `extra`.
+  - name: seznam
+    disabled: false
+    timeout: 5.0
+    weight: 1
+    categories: [extra]
+
+  - name: 360search
+    disabled: false
+    timeout: 7.0
+    weight: 1
+    categories: [extra]
+
+  - name: wiby
+    disabled: false
+    timeout: 6.0
+    weight: 1
+    categories: [extra]
+
+  # ── news ─────────────────────────────────────────────────────────
+  - name: bing news
+    disabled: false
+    timeout: 5.0
+    weight: 2
+    shortcut: bn
+    categories: [news]
+
+  # ── code ─────────────────────────────────────────────────────────
+  - name: github
+    disabled: false
+    timeout: 6.0
+    weight: 2
+    shortcut: gh
+    categories: [code]
+
+  - name: stackoverflow
+    disabled: false
+    timeout: 6.0
+    weight: 2
+    shortcut: so
+    categories: [code]
+
+  - name: mdn
+    disabled: false
+    timeout: 5.0
+    weight: 1
+    categories: [code]
+
+  - name: gitlab
+    disabled: false
+    timeout: 6.0
+    weight: 1
+    categories: [code]
+
+  - name: sourcehut
+    disabled: false
+    timeout: 6.0
+    weight: 1
+    categories: [code]
+
+  - name: lib.rs
+    disabled: false
+    timeout: 5.0
+    weight: 1
+    categories: [code]
+
+  - name: pypi
+    disabled: false
+    timeout: 5.0
+    weight: 1
+    categories: [code]
+
+  - name: npm
+    disabled: false
+    timeout: 5.0
+    weight: 1
+    categories: [code]
+
+  - name: crates.io
+    disabled: false
+    timeout: 5.0
+    weight: 1
+    categories: [code]
+
+  # ── science ──────────────────────────────────────────────────────
+  - name: arxiv
+    disabled: true          # HTTP error с этого IP
+
+  - name: google scholar
+    disabled: false
+    timeout: 6.0
+    weight: 2
+    shortcut: gs
+    categories: [science]
+
+  - name: crossref
+    disabled: false
+    timeout: 6.0
+    weight: 1
+    shortcut: cr
+    categories: [science]
+
+  - name: openalex
+    disabled: false
+    timeout: 6.0
+    weight: 1
+    shortcut: oa
+    categories: [science]
+
+  - name: pubmed
+    disabled: false
+    timeout: 7.0
+    weight: 1
+    shortcut: pm
+    categories: [science]
+
+  - name: openairepublications
+    disabled: false
+    timeout: 7.0
+    weight: 1
+    categories: [science]
+
+  # ── reference ────────────────────────────────────────────────────
+  - name: wikipedia
+    disabled: false
+    timeout: 12.0
+    weight: 1
+    shortcut: wp
+    categories: [reference]
+
+  - name: wikidata
+    disabled: true          # SPARQL endpoint падает при init
+    inactive: true
+
+  - name: wikibooks
+    disabled: false
+    timeout: 5.0
+    weight: 1
+    categories: [reference]
+
+  - name: wolframalpha
+    disabled: false
+    timeout: 10.0
+    weight: 1
+    categories: [reference]
+
+  # ── it ───────────────────────────────────────────────────────────
+  - name: hackernews
+    disabled: false
+    timeout: 6.0
+    weight: 1
+    shortcut: hn
+    categories: [it]
+
+  - name: huggingface datasets
+    disabled: false
+    timeout: 6.0
+    weight: 1
+    categories: [it]
+
+  # ── Мёртвые с этого IP: держим выключенными ───────────────────────
+  - name: yandex
+    disabled: true          # капча даже через зарубежный SOCKS5-выход (VPS_IP_1) — нужен Camoufox :8091
+
+  - name: google
+    disabled: true          # captcha по IP
+  - name: google news
+    disabled: true
+  - name: duckduckgo
+    disabled: true          # CAPTCHA
+  - name: duckduckgo_html
+    disabled: true
+  - name: duckduckgo_news
+    disabled: true
+  - name: brave
+    disabled: true          # 429
+  - name: mojeek
+    disabled: true          # 403
+  - name: qwant
+    disabled: true          # 403
+  - name: qwant_news
+    disabled: true
+  - name: startpage
+    disabled: true          # 303
+  - name: sogou
+    disabled: true
+  - name: baidu
+    disabled: true
+  - name: yahoo
+    disabled: true
+  - name: mwmbl
+    disabled: true          # unexpected crash
+  - name: presearch
+    disabled: true
+  - name: sepiasearch
+    disabled: true
+  - name: karmasearch
+    disabled: true
+  - name: ahmia
+    disabled: true
+  - name: torch
+    disabled: true
+
+  # ── Отключено: прочие дефолтные движки ─────────────────
+  # use_default_settings иначе подмешивает их в категории и роняет скорость
+  - name: Torznab EZTV
+    disabled: true
+  - name: arch linux wiki
+    disabled: true
+  - name: artic
+    disabled: true
+  - name: askubuntu
+    disabled: true
+  - name: astrophysics data system
+    disabled: true
+  - name: azure
+    disabled: true
+  - name: bandcamp
+    disabled: true
+  - name: bing images
+    disabled: true
+  - name: bing videos
+    disabled: true
+  - name: brave.images
+    disabled: true
+  - name: brave.news
+    disabled: true
+  - name: brave.videos
+    disabled: true
+  - name: braveapi
+    disabled: true
+  - name: bt4g
+    disabled: true
+  - name: chefkoch
+    disabled: true
+  - name: cloudflareai
+    disabled: true
+  - name: core.ac.uk
+    disabled: true
+  - name: currency
+    disabled: true
+  - name: dailymotion
+    disabled: true
+  - name: deepl
+    disabled: true
+  - name: deviantart
+    disabled: true
+  - name: devicons
+    disabled: true
+  - name: dictzone
+    disabled: true
+  - name: docker hub
+    disabled: true
+  - name: duckduckgo images
+    disabled: true
+  - name: duckduckgo news
+    disabled: true
+  - name: duckduckgo videos
+    disabled: true
+  - name: ebay
+    disabled: true
+  - name: elasticsearch
+    disabled: true
+  - name: etymonline
+    disabled: true
+  - name: flickr
+    disabled: true
+  - name: flickr_api
+    disabled: true
+  - name: freesound
+    disabled: true
+  - name: genius
+    disabled: true
+  - name: gentoo
+    disabled: true
+  - name: github code
+    disabled: true
+  - name: google images
+    disabled: true
+  - name: google videos
+    disabled: true
+  - name: hoogle
+    disabled: true
+  - name: karmasearch images
+    disabled: true
+  - name: karmasearch news
+    disabled: true
+  - name: karmasearch videos
+    disabled: true
+  - name: kickass
+    disabled: true
+  - name: lemmy comments
+    disabled: true
+  - name: lemmy communities
+    disabled: true
+  - name: lemmy posts
+    disabled: true
+  - name: lemmy users
+    disabled: true
+  - name: libretranslate
+    disabled: true
+  - name: lingva
+    disabled: true
+  - name: lucide
+    disabled: true
+  - name: mankier
+    disabled: true
+  - name: mastodon users
+    disabled: true
+  - name: mixcloud
+    disabled: true
+  - name: mymemory translated
+    disabled: true
+  - name: openairedatasets
+    disabled: true
+  - name: openstreetmap
+    disabled: true
+  - name: openverse
+    disabled: true
+  - name: pdbe
+    disabled: true
+  - name: pexels
+    disabled: true
+  - name: photon
+    disabled: true
+  - name: pinterest
+    disabled: true
+  - name: piped
+    disabled: true
+  - name: piped.music
+    disabled: true
+  - name: piratebay
+    disabled: true
+  - name: podcastindex
+    disabled: true
+  - name: qwant images
+    disabled: true
+  - name: qwant news
+    disabled: true
+  - name: radio browser
+    disabled: true
+  - name: reuters
+    disabled: true
+  - name: semantic scholar
+    disabled: true
+  - name: solidtorrents
+    disabled: true
+  - name: soundcloud
+    disabled: true
+  - name: springer nature
+    disabled: true
+  - name: startpage images
+    disabled: true
+  - name: startpage news
+    disabled: true
+  - name: superuser
+    disabled: true
+  - name: tootfinder
+    disabled: true
+  - name: unsplash
+    disabled: true
+  - name: vimeo
+    disabled: true
+  - name: wallhaven
+    disabled: true
+  - name: wikicommons.audio
+    disabled: true
+  - name: wikicommons.files
+    disabled: true
+  - name: wikicommons.images
+    disabled: true
+  - name: wikicommons.videos
+    disabled: true
+  - name: wikinews
+    disabled: true
+  - name: wiktionary
+    disabled: true
+  - name: wolframalpha_api
+    disabled: true
+  - name: wordnik
+    disabled: true
+  - name: wttr.in
+    disabled: true
+  - name: yahoo news
+    disabled: true
+  - name: youtube
+    disabled: true
+  - name: youtube_api
+    disabled: true

@@ -1,0 +1,25 @@
+services:
+  searxng:
+    image: searxng/searxng:latest
+    container_name: searxng
+    ports:
+      - "8088:8080"
+    volumes:
+      - ./config:/etc/searxng:rw
+    environment:
+      - SEARXNG_BASE_URL=${SEARXNG_BASE_URL}
+      - SEARXNG_SECRET=${SEARXNG_SECRET}
+      - UWSGI_WORKERS=4
+      - UWSGI_THREADS=4
+      - HTTP_PROXY=
+      - HTTPS_PROXY=
+      - NO_PROXY=localhost,localhost,localhost,LAN_CIDR/16
+    restart: unless-stopped
+    # ↓↓↓ Добавлено для скорости ↓↓↓
+    dns:
+      - DNS_PRIMARY
+      - DNS_ALT_PRIMARY
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
